@@ -197,13 +197,16 @@ function card(p){const a=avail(p),st=status(p),pr=promise(cutOf(p)),inc=incOf(p)
    <div class="inc">${inc.length?shown.map(i=>`<div class="inbox ${i.kind==='fc'?'fc':''}"><b>+${i.qty.toLocaleString()}</b><strong>${esc(i.label)}</strong><span class="ref">${esc(i.ref)}</span></div>`).join('')+(more?`<span class="noinc">+${more} more factory deliveries to ${esc(monthName(inc[inc.length-1].month||'2027-01'))}</span>`:''):'<span class="noinc">Nothing on order</span>'}</div>
    <div class="act"><input type="number" min="1" inputmode="numeric" placeholder="Qty" aria-label="Quantity for ${esc(p.name)}" data-q="${esc(p.sku)}" value="${esc(n)}"><button class="copy" data-c="${esc(p.sku)}">Copy for customer</button><div class="res" data-r="${esc(p.sku)}">${resHTML(p)}</div></div>
   </article>`}
+/* Search ranking: exact SKU, then SKU starts with, then SKU contains, then name/category. Spaces and dashes in SKUs are ignored. */
+const norm=v=>v.toLowerCase().replace(/[^a-z0-9]/g,'');
+function rank(p){const n=norm(query),k=norm(p.sku);if(!query)return 0;if(p.sku.toLowerCase()===query)return 0;if(!n)return 4;return k===n?1:k.startsWith(n)?2:k.includes(n)?3:4}
 function render(){banner();
   $('#site').style.display=Object.keys(SITES).length>1?'':'none';
   const cats=['All',...Object.keys(CATC).filter(c=>P.some(p=>p.cat===c))];$('#cats').innerHTML=cats.map(c=>`<button data-cat="${esc(c)}" aria-pressed="${c===cat}">${esc(c)}</button>`).join('');
   document.querySelectorAll('#site button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===site));
   const order={ok:0,low:1,out:2};
-  const list=P.filter(p=>site==='all'||p.s[site]).filter(p=>cat==='All'||p.cat===cat).filter(p=>!query||(p.name+' '+p.sku+' '+p.cat).toLowerCase().includes(query)).filter(p=>!inOnly||avail(p)>0)
-    .sort((a,b)=>Object.keys(CATC).indexOf(a.cat)-Object.keys(CATC).indexOf(b.cat)||order[status(a)]-order[status(b)]||a.sku.localeCompare(b.sku));
+  const list=P.filter(p=>site==='all'||p.s[site]).filter(p=>cat==='All'||p.cat===cat).filter(p=>!query||(p.name+' '+p.sku+' '+p.cat).toLowerCase().includes(query)||rank(p)<4).filter(p=>!inOnly||avail(p)>0)
+    .sort((a,b)=>rank(a)-rank(b)||Object.keys(CATC).indexOf(a.cat)-Object.keys(CATC).indexOf(b.cat)||order[status(a)]-order[status(b)]||a.sku.localeCompare(b.sku));
   const out=list.filter(p=>status(p)==='out').length;
   $('#count').textContent=`${list.length} product${list.length===1?'':'s'}${out?`, ${out} out of stock`:''}`;
   $('#grid').innerHTML=list.length?list.map(card).join(''):'<div class="empty" style="grid-column:auto">No products match. Try another search or turn off "In stock only".</div>'}
